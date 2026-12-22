@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI分析 · AI 股票分析系统</title>
+<link rel="stylesheet" href="/common.css">
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="row"><input id="q" placeholder="输入公司名称或 6 位代码" autocomplete="off"></div>
+    <div id="suggest"></div>
+    <p class="muted small" id="llm"></p>
+  </section>
+  <div id="out"><section class="card"><p class="muted">先在上面选一只股票。</p></section></div>
+</main>
+<script src="/common.js"></script>
+<script>
+renderShell("analysis");
+bindSearch("q", "suggest", (code) => { history.replaceState(null, "", `?code=${code}`); load(code); });
+api("/api/analysis/llm-status").then(s => {
+  $("llm").textContent = s.configured ? `文字总结：已配置大模型（${s.model}）。` : "文字总结：未接入大模型，将使用基于规则的文字总结。配置方法见 README。";
+}).catch(() => {});
+
+function render(a) {
+  let html = `<section class="card"><h2>${esc(a.name || "")} <span class="muted">${esc(a.code)}</span></h2>
+    <p class="muted small">行情数据日期：${esc(a.latest_date || "未取到")}</p><div class="notice">${esc(a.disclaimer)}</div>
+    ${a.errors.map(e => `<div class="error">${esc(e)}</div>`).join("")}</section>`;
+
+  const sc = a.score;
+  html += `<section class="card"><h2>规则打分</h2>
+    <div class="grid"><div class="stat"><div class="k">总分（百分制）</div><div class="v">${sc.total === null ? "数据不足" : sc.total}</div><div class="s">原始 ${sc.raw_score} / ${sc.raw_max}</div></div></div>
+    <div class="table-wrap"><table><thead><tr><th>项目</th><th class="num">得分</th><th class="num">满分</th><th>理由</th></tr></thead><tbody>${
+      sc.items.map(i => `<tr><td>${esc(i.name)}</td><td class="num">${i.score === null ? "不计分" : i.score}</td><td class="num">${i.max}</td><td class="small">${esc(i.reason)}</td></tr>`).join("")
+    }</tbody></table></div><p class="muted small">${esc(sc.explain)}</p></section>`;
+
+  const p = a.prediction;
+  html += `<section class="card"><h2>基线预测</h2><div class="notice"><b>${esc(p ? p.disclaimer : "仅供学习，不构成投资建议，预测能力有限。")}</b></div>`;
+  if (p && p.available) {
+    const b = p.backtest;
+    html += `<div class="grid">
+      <div class="stat"><div class="k">规则的机械输出（未来 ${p.horizon_days} 个交易日）</div><div class="v">${esc(p.signal.direction)}</div><div class="s">过去 ${p.lookback_days} 日涨跌幅 ${pct(p.signal.past_return_pct)}</div></div>
+      <div class="stat"><div class="k">样本外命中率</div><div class="v">${(b.test_hit_rate * 100).toFixed(1)}%</div><div class="s">${b.test_hits} / ${b.test_samples} 个样本，95% 区间 ${(b.test_ci95[0] * 100).toFixed(0)}%–${(b.test_ci95[1] * 100).toFixed(0)}%</div></div>
+      <div class="stat"><div class="k">对照：永远猜一个方向</div><div class="v">${(b.naive_best_hit_rate * 100).toFixed(1)}%</div><div class="s">${b.beats_naive ? "规则略高于对照" : "规则没有超过对照"}</div></div>
+      <div class="stat"><div class="k">训练段命中率（偏高，勿用）</div><div class="v">${(b.train_hit_rate * 100).toFixed(1)}%</div><div class="s">${b.train_samples} 个样本</div></div>
+    </div><p><b>结论：</b>${esc(p.verdict)}</p><p class="small">规则：${esc(p.rule)}</p>
+    <p class="muted small">${esc(b.note)} 使用 ${p.bars_used} 根日线（${esc(p.data_range[0])} 至 ${esc(p.data_range[1])}）。</p>`;
+  } else if (p) html += `<p>${esc(p.reason)}</p>`;
+  else html += `<p class="muted">没有取到日线数据，无法回测。</p>`;
+  html += `</section>`;
+
+  const ai = a.ai;
+  html += `<section class="card"><h2>文字总结</h2><div class="notice">${esc(ai.label)}</div><pre class="text">${esc(ai.text)}</pre></section>`;
+
+  const t = a.technical, f = a.fundamental_facts;
+  html += `<section class="card"><h2>总结所依据的原始数据</h2><div class="grid">
+    <div class="stat"><div class="k">收盘 / MA20 / MA60</div><div class="v">${t ? fmt(t.close) : "—"}</div><div class="s">${t ? `${fmt(t.ma20)} / ${fmt(t.ma60)} · ${esc(t.ma_state)}` : ""}</div></div>
+    <div class="stat"><div class="k">RSI14 · MACD柱</div><div class="v">${t ? fmt(t.rsi14) : "—"}</div><div class="s">${t ? fmt(t.macd_hist, 3) : ""}</div></div>
+    <div class="stat"><div class="k">资产负债率</div><div class="v">${isNum(f.debt_ratio) ? fmt(f.debt_ratio) + "%" : "—"}</div><div class="s">${esc(f.balance_report || "")}</div></div>
+    <div class="stat"><div class="k">年报 ROE</div><div class="v">${isNum(f.roe) ? fmt(f.roe) + "%" : "—"}</div><div class="s">${esc(f.roe_report || "")}</div></div>
+  </div><p class="small"><a href="/stock/?code=${esc(a.code)}">查看完整详情</a> · <a href="/reports/?code=${esc(a.code)}">生成报告</a></p></section>`;
+  $("out").innerHTML = html;
+}
+
+async function load(code) {
+  $("q").value = code;
+  $("out").innerHTML = `<section class="card"><p class="muted">正在分析…</p></section>`;
+  try { render(await api(`/api/analysis/${code}`)); }
+  catch (e) { $("out").innerHTML = `<section class="card"><div class="error">${esc(e.message)}</div></section>`; }
+}
+if (qs("code")) load(qs("code"));
+</script>
+</body>
+</html>

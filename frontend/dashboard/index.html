@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股票首页 · AI 股票分析系统</title>
+<link rel="stylesheet" href="/common.css">
+</head>
+<body>
+<main>
+  <section class="card">
+    <h2>查一只股票</h2>
+    <div class="row"><input id="q" placeholder="输入公司名称或 6 位代码，例如 贵州茅台 / 600519" autocomplete="off"></div>
+    <div id="suggest"></div>
+  </section>
+  <section class="card"><h2>主要指数</h2><div id="indices"></div></section>
+  <section class="card">
+    <h2>股票池行情</h2>
+    <p class="muted small" id="scope"></p>
+    <div id="pool"></div>
+  </section>
+</main>
+<script src="/common.js"></script>
+<script>
+renderShell("dashboard");
+bindSearch("q", "suggest", (code) => { location.href = `/stock/?code=${code}`; });
+
+async function load() {
+  loading($("indices")); loading($("pool"), "正在获取股票池行情，第一次打开需要十几秒…");
+  try {
+    const d = await api("/api/market/overview");
+    $("indices").innerHTML = `<div class="grid">${d.indices.map(i => i.error
+      ? `<div class="stat"><div class="k">${esc(i.code)}</div><div class="s">没取到：${esc(i.error)}</div></div>`
+      : `<div class="stat"><div class="k">${esc(i.name)}（${esc(i.code)}）</div><div class="v ${cls(i.pct_change)}">${fmt(i.price)}</div><div class="s ${cls(i.pct_change)}">${pct(i.pct_change)} · ${esc(i.date)}</div></div>`).join("")}</div>`;
+    $("scope").textContent = `${d.scope}。${d.note}。`;
+    const ok = d.rows.filter(r => !r.error).sort((a, b) => (b.pct_change ?? -999) - (a.pct_change ?? -999));
+    const bad = d.rows.filter(r => r.error);
+    $("pool").innerHTML = `<div class="table-wrap"><table><thead><tr><th>名称</th><th>代码</th><th class="num">收盘价</th><th class="num">涨跌幅</th><th class="num">成交额</th><th>日期</th></tr></thead><tbody>${
+      ok.map(r => `<tr><td><a href="/stock/?code=${esc(r.code)}">${esc(r.name || r.code)}</a></td><td>${esc(r.code)}</td><td class="num">${fmt(r.price)}</td><td class="num ${cls(r.pct_change)}">${pct(r.pct_change)}</td><td class="num">${yi(r.amount)}</td><td>${esc(r.date)}</td></tr>`).join("")
+    }</tbody></table></div>` + (bad.length ? `<div class="notice">有 ${bad.length} 只没有取到行情：${bad.map(r => `${esc(r.code)}（${esc(r.error)}）`).join("；")}</div>` : "");
+  } catch (e) { showError($("indices"), e); $("pool").innerHTML = ""; }
+}
+load();
+</script>
+</body>
+</html>

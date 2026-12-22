@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能选股 · AI 股票分析系统</title>
+<link rel="stylesheet" href="/common.css">
+</head>
+<body>
+<main>
+  <section class="card">
+    <h2>筛选条件</h2>
+    <p class="muted small">所有条件都是可解释的数字规则，留空表示不限制。筛选范围是固定股票池（30 只大市值 A 股），不是全市场。</p>
+    <div class="row">
+      <label>资产负债率上限（%）<input id="max_debt_ratio" type="number" min="0" max="100" placeholder="例如 50"></label>
+      <label>年报 ROE 下限（%）<input id="min_roe" type="number" placeholder="例如 15"></label>
+      <label>近 20 日涨跌幅下限（%）<input id="min_return_20d" type="number" placeholder="例如 0"></label>
+      <label>近 20 日涨跌幅上限（%）<input id="max_return_20d" type="number" placeholder="例如 20"></label>
+      <label>均线状态<select id="ma_state"><option value="">不限</option><option>多头排列</option><option>空头排列</option><option>震荡</option></select></label>
+      <label>RSI14 下限<input id="min_rsi" type="number" min="0" max="100" placeholder="例如 30"></label>
+      <label>RSI14 上限<input id="max_rsi" type="number" min="0" max="100" placeholder="例如 70"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="inline"><input id="exclude_financial" type="checkbox"> 排除银行、保险、证券</label>
+      <button id="run">开始筛选</button>
+    </div>
+  </section>
+  <section class="card"><h2>结果</h2><div id="out"><p class="muted">设好条件后点“开始筛选”。第一次运行要取 30 只股票的数据，可能需要半分钟。</p></div></section>
+</main>
+<script src="/common.js"></script>
+<script>
+renderShell("screener");
+const FIELDS = ["max_debt_ratio", "min_roe", "min_return_20d", "max_return_20d", "ma_state", "min_rsi", "max_rsi"];
+$("run").addEventListener("click", async () => {
+  const p = new URLSearchParams();
+  for (const f of FIELDS) { const v = $(f).value.trim(); if (v !== "") p.set(f, v); }
+  if ($("exclude_financial").checked) p.set("exclude_financial", "true");
+  $("run").disabled = true; loading($("out"), "正在筛选…");
+  try {
+    const d = await api(`/api/screener?${p}`);
+    let html = `<p class="small">${esc(d.scope)}</p><p>股票池 ${d.pool_size} 只，满足全部条件的有 <b>${d.matched_count}</b> 只。</p>`;
+    if (d.matched.length) {
+      html += `<div class="table-wrap"><table><thead><tr><th>名称</th><th class="num">收盘</th><th class="num">近20日</th><th>均线</th><th class="num">RSI14</th><th class="num">负债率</th><th class="num">年报ROE</th><th>逐条理由</th></tr></thead><tbody>${
+        d.matched.map(r => `<tr><td><a href="/stock/?code=${esc(r.code)}">${esc(r.name || r.code)}</a><br><span class="muted small">${esc(r.code)}${r.org_type && r.org_type !== "通用" ? " · " + esc(r.org_type) : ""}</span></td>
+          <td class="num">${fmt(r.close)}</td><td class="num ${cls(r.return_20d)}">${pct(r.return_20d)}</td><td>${esc(r.ma_state || "—")}</td><td class="num">${fmt(r.rsi14)}</td>
+          <td class="num">${isNum(r.debt_ratio) ? fmt(r.debt_ratio) + "%" : "—"}</td><td class="num">${isNum(r.roe) ? fmt(r.roe) + "%" : "—"}</td>
+          <td class="small">${r.reasons.map(esc).join("<br>")}${r.errors.length ? `<br><span class="up">${r.errors.map(esc).join("；")}</span>` : ""}</td></tr>`).join("")
+      }</tbody></table></div>`;
+    }
+    if (d.failed_to_load.length) html += `<div class="notice">有 ${d.failed_to_load.length} 只没取到数据，未参与筛选：${d.failed_to_load.map(x => `${esc(x.code)}（${x.errors.map(esc).join("；")}）`).join("；")}</div>`;
+    html += `<p class="muted small">${esc(d.definitions)}</p><p class="muted small">${esc(d.disclaimer)}</p>`;
+    $("out").innerHTML = html;
+  } catch (e) { showError($("out"), e); }
+  $("run").disabled = false;
+});
+</script>
+</body>
+</html>

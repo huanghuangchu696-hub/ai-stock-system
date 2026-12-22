@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股票详情 · AI 股票分析系统</title>
+<link rel="stylesheet" href="/common.css">
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="row"><input id="q" placeholder="输入公司名称或 6 位代码" autocomplete="off"></div>
+    <div id="suggest"></div>
+  </section>
+  <section class="card"><h2 id="title">行情</h2><div id="quote"><p class="muted">先在上面选一只股票。</p></div></section>
+  <section class="card"><h2>走势与技术指标</h2><div id="tech"></div></section>
+  <section class="card"><h2>资产负债表：资产 = 负债 + 所有者权益</h2><div id="fund"></div></section>
+  <section class="card"><h2>近期公告</h2><div id="news"></div></section>
+</main>
+<script src="/common.js"></script>
+<script>
+renderShell("stock");
+bindSearch("q", "suggest", (code) => { history.replaceState(null, "", `?code=${code}`); load(code); });
+
+function renderQuote(q) {
+  $("title").innerHTML = `${esc(q.name || "")} <span class="muted">${esc(q.code)} · ${esc(q.market)}</span>`;
+  $("quote").innerHTML = warn(q) + `<div class="grid">
+    <div class="stat"><div class="k">收盘价（${esc(q.date)}）</div><div class="v ${cls(q.pct_change)}">${fmt(q.price)}</div><div class="s ${cls(q.pct_change)}">${pct(q.pct_change)}</div></div>
+    <div class="stat"><div class="k">开盘 / 昨收</div><div class="v">${fmt(q.open)}</div><div class="s">昨收 ${fmt(q.prev_close)}</div></div>
+    <div class="stat"><div class="k">最高 / 最低</div><div class="v">${fmt(q.high)}</div><div class="s">最低 ${fmt(q.low)}</div></div>
+    <div class="stat"><div class="k">成交额</div><div class="v">${yi(q.amount)}</div><div class="s">换手率 ${isNum(q.turnover) ? q.turnover + "%" : "—"}</div></div>
+  </div><p class="muted small">${esc(q.note)}。来源：${esc(q.source)}，获取于 ${timeText(q.fetched_at)}。
+  <a href="/analysis/?code=${esc(q.code)}">看打分和AI分析</a> · <a href="/reports/?code=${esc(q.code)}">生成报告</a></p>`;
+}
+
+function renderTech(t) {
+  const s = t.summary, se = t.series;
+  const price = [{ name: "收盘价", color: "#1c2330", data: se.close, width: 1.6 }, { name: "MA5", color: "#e08a00", data: se.ma5 }, { name: "MA20", color: "#1f4e9c", data: se.ma20 }, { name: "MA60", color: "#8a3fb0", data: se.ma60 }];
+  const macd = [{ name: "DIF", color: "#1f4e9c", data: se.dif }, { name: "DEA", color: "#e08a00", data: se.dea }, { name: "MACD柱", color: "#9aa3b0", data: se.hist }];
+  $("tech").innerHTML = warn(t) + `<canvas id="c1"></canvas>${legend(price)}
+    <h3>MACD(12,26,9)</h3><canvas id="c2" style="height:150px"></canvas>${legend(macd)}
+    <h3>最新数值（${esc(t.latest_date)}）</h3>
+    <div class="grid">
+      <div class="stat"><div class="k">均线状态</div><div class="v">${esc(s.ma_state)}</div><div class="s">MA5 ${fmt(s.ma5)} · MA20 ${fmt(s.ma20)} · MA60 ${fmt(s.ma60)}</div></div>
+      <div class="stat"><div class="k">MACD</div><div class="v">${fmt(s.macd_hist, 3)}</div><div class="s">DIF ${fmt(s.macd_dif, 3)} · DEA ${fmt(s.macd_dea, 3)}${s.macd_cross ? " · 当日" + esc(s.macd_cross) : ""}</div></div>
+      <div class="stat"><div class="k">RSI14</div><div class="v">${fmt(s.rsi14)}</div><div class="s">一般 70 以上称超买，30 以下称超卖</div></div>
+      <div class="stat"><div class="k">近 5 / 20 / 60 日</div><div class="v ${cls(s.return_20d)}">${pct(s.return_20d)}</div><div class="s">5日 ${pct(s.return_5d)} · 60日 ${pct(s.return_60d)}</div></div>
+      <div class="stat"><div class="k">20日年化波动率</div><div class="v">${isNum(s.volatility_20d) ? s.volatility_20d + "%" : "—"}</div></div>
+    </div><p class="muted small">${esc(t.method)}</p>`;
+  lineChart($("c1"), se.dates, price); lineChart($("c2"), se.dates, macd);
+}
+
+function renderFund(f) {
+  let html = f.errors.map(e => `<div class="error">${esc(e)}</div>`).join("");
+  const b = f.balance;
+  if (b) {
+    const s = b.latest, r = s.ratios, id = s.identity;
+    html += warn(b) + `<p class="muted small">${esc(s.report_name)}（披露日 ${esc(s.notice_date)}）· 报表类型：${esc(b.statement_type)}</p>
+      <div class="equation"><div class="box"><div class="muted small">资产</div><b>${yi(s.total_assets)}</b></div><div class="op">=</div>
+      <div class="box"><div class="muted small">负债</div><b>${yi(s.total_liabilities)}</b></div><div class="op">+</div>
+      <div class="box"><div class="muted small">所有者权益</div><b>${yi(s.total_equity)}</b></div></div>
+      <div class="bar"><div class="l" style="width:${r.debt_ratio}%"></div><div class="e" style="width:${r.equity_ratio}%"></div></div>
+      <p class="small">每 100 元资产里，<b>${fmt(r.debt_ratio)}</b> 元是借来的（负债），<b>${fmt(r.equity_ratio)}</b> 元属于股东（权益）。
+      验算：资产 −（负债 + 权益）= ${fmt(id.difference)} 元，${id.balanced ? "<b>等式成立 ✓</b>" : "<b class='up'>等式不成立 ✗</b>"}</p>
+      ${b.note ? `<div class="notice">${esc(b.note)}</div>` : ""}
+      <div class="grid">
+        <div class="stat"><div class="k">资产负债率</div><div class="v">${fmt(r.debt_ratio)}%</div><div class="s">负债 ÷ 资产</div></div>
+        <div class="stat"><div class="k">权益乘数</div><div class="v">${fmt(r.equity_multiplier, 3)}</div><div class="s">资产 ÷ 权益</div></div>
+        <div class="stat"><div class="k">流动比率</div><div class="v">${fmt(r.current_ratio, 3)}</div><div class="s">流动资产 ÷ 流动负债${r.current_ratio === null ? "（该类报表不区分流动性）" : ""}</div></div>
+        <div class="stat"><div class="k">货币资金</div><div class="v">${yi(s.monetary_funds)}</div></div>
+      </div>
+      <h3>最近几期</h3><div class="table-wrap"><table><thead><tr><th>报告期</th><th class="num">资产</th><th class="num">负债</th><th class="num">权益</th><th class="num">负债率</th><th>验算</th></tr></thead><tbody>${
+        b.statements.map(x => `<tr><td>${esc(x.report_name)}</td><td class="num">${yi(x.total_assets)}</td><td class="num">${yi(x.total_liabilities)}</td><td class="num">${yi(x.total_equity)}</td><td class="num">${fmt(x.ratios.debt_ratio)}%</td><td>${x.identity.balanced ? "✓" : "✗ 差 " + fmt(x.identity.difference)}</td></tr>`).join("")
+      }</tbody></table></div><p class="muted small">来源：${esc(b.source)}，获取于 ${timeText(b.fetched_at)}。</p>`;
+  }
+  const ind = f.indicators;
+  if (ind) {
+    const p2 = (v) => isNum(v) ? Number(v).toFixed(2) + "%" : "—";
+    html += `<h3>主要财务指标</h3><div class="table-wrap"><table><thead><tr><th>报告期</th><th class="num">加权ROE</th><th class="num">毛利率</th><th class="num">净利率</th><th class="num">营收同比</th><th class="num">净利润同比</th><th class="num">每股收益</th></tr></thead><tbody>${
+      ind.history.slice(0, 6).map(h => `<tr><td>${esc(h.report_name)}</td><td class="num">${p2(h.roe)}</td><td class="num">${p2(h.gross_margin)}</td><td class="num">${p2(h.net_margin)}</td><td class="num ${cls(h.revenue_yoy)}">${p2(h.revenue_yoy)}</td><td class="num ${cls(h.profit_yoy)}">${p2(h.profit_yoy)}</td><td class="num">${fmt(h.eps)}</td></tr>`).join("")
+    }</tbody></table></div><p class="muted small">季报的 ROE 是年初至今的累计值，不能直接和年报比。公司类型：${esc(ind.org_type)}。</p>`;
+  }
+  $("fund").innerHTML = html || `<p class="muted">没有财报数据。</p>`;
+}
+
+function renderNews(n) {
+  $("news").innerHTML = n.items.length
+    ? `<ul class="plain">${n.items.map(i => `<li>${esc(i.date)} ${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : esc(i.title)}${i.category ? ` <span class="muted small">${esc(i.category)}</span>` : ""}</li>`).join("")}</ul><p class="muted small">${esc(n.source)}</p>`
+    : `<p class="muted">${esc(n.reason || "没有公告。")}</p>`;
+}
+
+function load(code) {
+  $("q").value = code;
+  for (const id of ["quote", "tech", "fund", "news"]) loading($(id));
+  api(`/api/market/quote/${code}`).then(renderQuote).catch(e => showError($("quote"), e));
+  api(`/api/analysis/${code}/technical?days=250`).then(renderTech).catch(e => showError($("tech"), e));
+  api(`/api/analysis/${code}/fundamental`).then(renderFund).catch(e => showError($("fund"), e));
+  api(`/api/analysis/${code}/news`).then(renderNews).catch(e => showError($("news"), e));
+}
+if (qs("code")) load(qs("code"));
+</script>
+</body>
+</html>

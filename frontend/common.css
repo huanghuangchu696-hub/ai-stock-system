@@ -1,0 +1,54 @@
+:root{--bg:#f5f6f8;--card:#fff;--text:#1c2330;--muted:#6b7483;--line:#e3e6eb;--accent:#1f4e9c;--up:#d0312d;--down:#1a8f4c;--warn-bg:#fff7e0;--warn-line:#e8c860}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.6}
+header{background:var(--accent);color:#fff;padding:10px 16px}
+header h1{margin:0;font-size:17px;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:0 8px;position:sticky;top:0;z-index:5}
+nav a{flex:none;padding:10px 12px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+nav a.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+main{max-width:1000px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:16px}
+.card h3{margin:14px 0 6px;font-size:14px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);min-width:0}
+input{flex:1 1 140px}
+button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer;flex:none}
+button.ghost{background:#fff;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1 1 140px}
+label.inline{flex-direction:row;align-items:center;gap:6px;flex:none}
+label.inline input{flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.stat{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fafbfc}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:17px;font-weight:600;word-break:break-all}
+.stat .s{font-size:12px;color:var(--muted)}
+.up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}.small{font-size:12px}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500;white-space:nowrap;background:#fafbfc}
+td.num,th.num{text-align:right;white-space:nowrap}
+a{color:var(--accent)}
+.notice{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:6px;padding:8px 10px;font-size:13px;margin:8px 0}
+.error{background:#fdecec;border:1px solid #f0b4b4;color:#8a1f1f;border-radius:6px;padding:8px 10px;font-size:14px;margin:8px 0}
+.equation{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.equation .box{flex:1 1 120px;border:1px solid var(--line);border-radius:6px;padding:8px;text-align:center;background:#fafbfc}
+.equation .op{align-self:center;font-size:20px;color:var(--muted)}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:8px 0}
+.bar .l{background:#c98a2b}.bar .e{background:#2f7d5b}
+canvas{width:100%;height:240px;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+.suggest{border:1px solid var(--line);border-radius:6px;margin-top:6px;max-height:240px;overflow:auto;background:#fff}
+.suggest div{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.suggest div:last-child{border-bottom:0}
+.suggest div:hover{background:#f0f4fb}
+.md h1{font-size:20px}.md h2{font-size:16px;margin-top:18px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.md blockquote{margin:8px 0;padding:6px 10px;background:var(--warn-bg);border-left:3px solid var(--warn-line)}
+.md p{margin:6px 0;white-space:pre-wrap}
+pre.text{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0}
+footer{max-width:1000px;margin:0 auto;padding:8px 12px 24px;color:var(--muted);font-size:12px}
+ul.plain{margin:0;padding-left:18px}
